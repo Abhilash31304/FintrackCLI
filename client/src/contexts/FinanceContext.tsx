@@ -48,18 +48,30 @@ const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [expenses, setExpenses] = useState<Expense[]>(() => {
-    const saved = localStorage.getItem('fintrack_expenses');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('fintrack_expenses');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [debts, setDebts] = useState<Debt[]>(() => {
-    const saved = localStorage.getItem('fintrack_debts');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('fintrack_debts');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [budgetAlerts, setBudgetAlerts] = useState<BudgetAlert[]>(() => {
-    const saved = localStorage.getItem('fintrack_alerts');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('fintrack_alerts');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   useEffect(() => {

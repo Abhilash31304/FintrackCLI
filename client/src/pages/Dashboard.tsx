@@ -27,9 +27,11 @@ export default function Dashboard() {
     }).length;
 
     // Calculate next payment due
-    const sortedDebts = [...debts].sort((a, b) => 
-      new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
-    );
+    const sortedDebts = [...debts]
+      .filter(d => d.dueDate && !isNaN(new Date(d.dueDate).getTime()))
+      .sort((a, b) => 
+        new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
+      );
     const nextPaymentDue = sortedDebts.length > 0 
       ? Math.ceil((new Date(sortedDebts[0].dueDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
       : null;
