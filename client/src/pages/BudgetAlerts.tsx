@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -22,48 +22,51 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useFinance } from "@/contexts/FinanceContext";
 
 export default function BudgetAlerts() {
   const { toast } = useToast();
+  const { budgetAlerts, expenses, addBudgetAlert, updateBudgetAlert, deleteBudgetAlert } = useFinance();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     category: "",
     threshold: "",
   });
 
-  // Mock data - todo: remove mock functionality
-  const [alerts, setAlerts] = useState([
-    {
-      id: "1",
-      category: "Dining",
-      threshold: 300,
-      currentSpending: 220,
-      severity: 'warning' as const,
-      isActive: true,
-    },
-    {
-      id: "2",
-      category: "Entertainment",
-      threshold: 150,
-      currentSpending: 145,
-      severity: 'critical' as const,
-      isActive: true,
-    },
-    {
-      id: "3",
-      category: "Shopping",
-      threshold: 500,
-      currentSpending: 320,
-      severity: 'safe' as const,
-      isActive: false,
-    },
-  ]);
+  // Calculate category spending
+  const categorySpending = useMemo(() => {
+    const spending: Record<string, number> = {};
+    expenses.forEach(exp => {
+      spending[exp.category] = (spending[exp.category] || 0) + exp.amount;
+    });
+    return spending;
+  }, [expenses]);
+
+  // Enrich alerts with current spending and severity
+  const enrichedAlerts = useMemo(() => {
+    return budgetAlerts.map(alert => {
+      const currentSpending = categorySpending[alert.category] || 0;
+      const percentage = (currentSpending / alert.threshold) * 100;
+      
+      let severity: 'safe' | 'warning' | 'critical';
+      if (percentage >= 90) {
+        severity = 'critical';
+      } else if (percentage >= 70) {
+        severity = 'warning';
+      } else {
+        severity = 'safe';
+      }
+
+      return {
+        ...alert,
+        currentSpending,
+        severity,
+      };
+    });
+  }, [budgetAlerts, categorySpending]);
 
   const handleToggle = (id: string, value: boolean) => {
-    console.log('Toggle alert:', id, value);
-    setAlerts(alerts.map(alert => 
-      alert.id === id ? { ...alert, isActive: value } : alert
-    ));
+    updateBudgetAlert(id, { isActive: value });
     toast({
       title: value ? "Alert Enabled" : "Alert Disabled",
       description: `Budget alert has been ${value ? 'enabled' : 'disabled'}`,
@@ -71,7 +74,6 @@ export default function BudgetAlerts() {
   };
 
   const handleEdit = (id: string) => {
-    console.log('Edit alert:', id);
     toast({
       title: "Edit Alert",
       description: "Edit functionality coming soon",
@@ -79,8 +81,7 @@ export default function BudgetAlerts() {
   };
 
   const handleDelete = (id: string) => {
-    console.log('Delete alert:', id);
-    setAlerts(alerts.filter(alert => alert.id !== id));
+    deleteBudgetAlert(id);
     toast({
       title: "Alert Deleted",
       description: "Budget alert has been removed",
@@ -89,16 +90,23 @@ export default function BudgetAlerts() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Add alert:', formData);
+    
+    addBudgetAlert({
+      category: formData.category,
+      threshold: parseFloat(formData.threshold),
+      isActive: true,
+    });
+
     toast({
       title: "Alert Added",
       description: `Budget alert for ${formData.category} created successfully`,
     });
+    
     setOpen(false);
     setFormData({ category: "", threshold: "" });
   };
 
-  const activeAlerts = alerts.filter(a => a.isActive).length;
+  const activeAlerts = budgetAlerts.filter(a => a.isActive).length;
 
   return (
     <div className="min-h-screen bg-background p-6">
@@ -170,7 +178,7 @@ export default function BudgetAlerts() {
         <Card className="p-6">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold" data-testid="text-alerts-count">
-              Your Budget Alerts ({activeAlerts}/{alerts.length})
+              Your Budget Alerts ({activeAlerts}/{budgetAlerts.length})
             </h2>
             <Select defaultValue="all">
               <SelectTrigger className="w-32" data-testid="select-filter">
@@ -184,25 +192,31 @@ export default function BudgetAlerts() {
             </Select>
           </div>
 
-          <div className="space-y-2">
-            <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-6 items-center pb-4 border-b text-sm font-medium text-muted-foreground">
-              <div>Category</div>
-              <div className="w-32 text-right">Threshold</div>
-              <div className="w-48">Current Spending</div>
-              <div>Severity</div>
-              <div className="w-28 text-center">Actions</div>
-            </div>
+          {enrichedAlerts.length > 0 ? (
+            <div className="space-y-2">
+              <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-6 items-center pb-4 border-b text-sm font-medium text-muted-foreground">
+                <div>Category</div>
+                <div className="w-32 text-right">Threshold</div>
+                <div className="w-48">Current Spending</div>
+                <div>Severity</div>
+                <div className="w-28 text-center">Actions</div>
+              </div>
 
-            {alerts.map((alert) => (
-              <BudgetAlertRow
-                key={alert.id}
-                {...alert}
-                onToggle={handleToggle}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
+              {enrichedAlerts.map((alert) => (
+                <BudgetAlertRow
+                  key={alert.id}
+                  {...alert}
+                  onToggle={handleToggle}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <p>No budget alerts yet. Add your first alert to start tracking spending limits.</p>
+            </div>
+          )}
         </Card>
       </div>
     </div>

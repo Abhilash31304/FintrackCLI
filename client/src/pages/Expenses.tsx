@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +13,12 @@ import {
 } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { useFinance } from "@/contexts/FinanceContext";
 
 export default function Expenses() {
   const { toast } = useToast();
+  const { addExpense } = useFinance();
+  const [, setLocation] = useLocation();
   const [formData, setFormData] = useState({
     amount: "",
     date: new Date().toISOString().split('T')[0],
@@ -26,11 +29,20 @@ export default function Expenses() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Add expense:', formData);
+    
+    addExpense({
+      amount: parseFloat(formData.amount),
+      date: formData.date,
+      category: formData.category,
+      paymentMethod: formData.paymentMethod,
+      description: formData.description,
+    });
+
     toast({
       title: "Expense Added",
       description: `Successfully added expense of $${formData.amount}`,
     });
+
     // Reset form
     setFormData({
       amount: "",
@@ -39,6 +51,9 @@ export default function Expenses() {
       paymentMethod: "",
       description: "",
     });
+
+    // Navigate back to dashboard
+    setTimeout(() => setLocation("/"), 500);
   };
 
   return (

@@ -11,6 +11,7 @@ import DebtManager from "@/pages/DebtManager";
 import BudgetAlerts from "@/pages/BudgetAlerts";
 import NotFound from "@/pages/not-found";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { FinanceProvider } from "@/contexts/FinanceContext";
 
 function Navigation() {
   const [location] = useLocation();
@@ -83,23 +84,25 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <div className="min-h-screen bg-background">
-          <Navigation />
-          <Router />
-          
-          {/* Floating Action Button */}
-          {location === "/" && (
-            <Button
-              size="lg"
-              className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg"
-              onClick={handleQuickAddExpense}
-              data-testid="button-fab-add-expense"
-            >
-              <Plus className="w-6 h-6" />
-            </Button>
-          )}
-        </div>
-        <Toaster />
+        <FinanceProvider>
+          <div className="min-h-screen bg-background">
+            <Navigation />
+            <Router />
+            
+            {/* Floating Action Button */}
+            {location === "/" && (
+              <Button
+                size="lg"
+                className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg"
+                onClick={handleQuickAddExpense}
+                data-testid="button-fab-add-expense"
+              >
+                <Plus className="w-6 h-6" />
+              </Button>
+            )}
+          </div>
+          <Toaster />
+        </FinanceProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

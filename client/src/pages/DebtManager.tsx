@@ -22,9 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useFinance } from "@/contexts/FinanceContext";
 
 export default function DebtManager() {
   const { toast } = useToast();
+  const { debts, addDebt, makePayment } = useFinance();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -33,49 +35,32 @@ export default function DebtManager() {
     category: "",
     paymentMethod: "",
     dueDate: "",
+    interestRate: "",
+    minPayment: "",
   });
-
-  // Mock data - todo: remove mock functionality
-  const debts = [
-    {
-      id: "1",
-      name: "Student Loan Provider",
-      remaining: 11750,
-      total: 25000,
-      interestRate: 4.5,
-      minPayment: 250,
-      lastPayment: "Sep 29, 2025",
-    },
-    {
-      id: "2",
-      name: "Credit Card Company",
-      remaining: 3050,
-      total: 5000,
-      interestRate: 18.99,
-      minPayment: 150,
-      lastPayment: "Sep 29, 2025",
-    },
-    {
-      id: "3",
-      name: "Auto Loan",
-      remaining: 9000,
-      total: 15000,
-      interestRate: 3.25,
-      minPayment: 320,
-      lastPayment: "Jun 5, 2023",
-    },
-  ];
 
   const totalDebt = debts.reduce((sum, debt) => sum + debt.remaining, 0);
   const monthlyObligations = debts.reduce((sum, debt) => sum + debt.minPayment, 0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Add debt:', formData);
+    
+    addDebt({
+      name: formData.name,
+      total: parseFloat(formData.amount),
+      date: formData.date,
+      category: formData.category,
+      paymentMethod: formData.paymentMethod,
+      dueDate: formData.dueDate,
+      interestRate: parseFloat(formData.interestRate) || 0,
+      minPayment: parseFloat(formData.minPayment) || 0,
+    });
+
     toast({
       title: "Debt Added",
       description: `Successfully added debt: ${formData.name}`,
     });
+    
     setOpen(false);
     setFormData({
       name: "",
@@ -84,15 +69,20 @@ export default function DebtManager() {
       category: "",
       paymentMethod: "",
       dueDate: "",
+      interestRate: "",
+      minPayment: "",
     });
   };
 
   const handleMakePayment = (id: string) => {
-    console.log('Make payment for debt:', id);
-    toast({
-      title: "Payment Initiated",
-      description: "Payment processing...",
-    });
+    const debt = debts.find(d => d.id === id);
+    if (debt) {
+      makePayment(id, debt.minPayment);
+      toast({
+        title: "Payment Made",
+        description: `Payment of $${debt.minPayment} processed successfully`,
+      });
+    }
   };
 
   return (
@@ -165,6 +155,41 @@ export default function DebtManager() {
                       required
                       data-testid="input-debt-date"
                     />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="interestRate">Interest Rate *</Label>
+                    <div className="relative">
+                      <Input
+                        id="interestRate"
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        value={formData.interestRate}
+                        onChange={(e) => setFormData({ ...formData, interestRate: e.target.value })}
+                        required
+                        data-testid="input-debt-interest"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">%</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="minPayment">Min. Payment *</Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                      <Input
+                        id="minPayment"
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        className="pl-7"
+                        value={formData.minPayment}
+                        onChange={(e) => setFormData({ ...formData, minPayment: e.target.value })}
+                        required
+                        data-testid="input-debt-min-payment"
+                      />
+                    </div>
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -256,11 +281,17 @@ export default function DebtManager() {
           </div>
         </Card>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {debts.map((debt) => (
-            <DebtCard key={debt.id} {...debt} onMakePayment={handleMakePayment} />
-          ))}
-        </div>
+        {debts.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {debts.map((debt) => (
+              <DebtCard key={debt.id} {...debt} onMakePayment={handleMakePayment} />
+            ))}
+          </div>
+        ) : (
+          <Card className="p-12 text-center">
+            <p className="text-muted-foreground">No debts yet. Add your first debt to start tracking.</p>
+          </Card>
+        )}
       </div>
     </div>
   );
